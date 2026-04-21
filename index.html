@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>Grand Canyon Incidents | Time-Aware Map</title>
+    <!-- Leaflet CSS + JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Font Awesome 6 (free icons) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+            background: #f8f9fc;
+            color: #1e2a32;
+        }
+
+        /* Light & fresh header */
+        .app-header {
+            background: #ffffff;
+            border-bottom: 2px solid #e0b354;
+            padding: 12px 18px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+        }
+        .title-section h1 {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #2c5a2a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .title-section h1 i {
+            color: #d98c2b;
+            font-size: 1.5rem;
+        }
+        .title-section p {
+            font-size: 0.7rem;
+            color: #5a6e4a;
+            margin-top: 4px;
+        }
+        .stats-badge {
+            background: #eef3e8;
+            border-radius: 40px;
+            padding: 5px 14px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #2b5e2f;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: inset 0 0 0 1px #d4e2ca;
+        }
+        /* MAP CONTAINER — light basemap */
+        .map-container {
+            position: relative;
+            height: 58vh;
+            min-height: 360px;
+            width: 100%;
+            background: #e9f0e6;
+            border-radius: 20px 20px 0 0;
+            margin: 0;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        #map {
+            height: 100%;
+            width: 100%;
+            z-index: 1;
+            background: #dde9dc; /* fallback light */
+        }
+
+        /* timeline panel (light theme, crisp) */
+        .timeline-panel {
+            background: #ffffffec;
+            backdrop-filter: blur(2px);
+            background: #ffffff;
+            border-radius: 24px 24px 0 0;
+            margin: 8px 12px 0 12px;
+            padding: 14px 18px 22px 18px;
+            box-shadow: 0 -4px 12px rgba(0,0,0,0.04);
+            border-top: 1px solid #e9e3cf;
+        }
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #3a5e3a;
+            letter-spacing: 0.2px;
+        }
+        .year-value {
+            background: #f1f4ec;
+            padding: 4px 14px;
+            border-radius: 32px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #cb6e2e;
+        }
+        .filter-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 16px 0 12px 0;
+            justify-content: center;
+        }
+        .type-btn {
+            background: #f0f3ea;
+            border: none;
+            color: #2f5230;
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .type-btn i {
+            font-size: 0.7rem;
+        }
+        .type-btn.active {
+            background: #e0b354;
+            color: #2c3e1f;
+            box-shadow: 0 2px 8px rgba(224,179,84,0.3);
+        }
+        .legend-info {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 14px;
+            font-size: 0.7rem;
+            border-top: 1px solid #e2e8d5;
+            padding-top: 12px;
+            gap: 12px;
+            color: #4f6942;
+        }
+        .legend-dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 20px;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+        .incident-count {
+            background: #eef2e9;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-weight: 500;
+        }
+        footer {
+            text-align: center;
+            font-size: 0.6rem;
+            padding: 14px;
+            color: #8b9a7a;
+        }
+        /* range slider styling (light) */
+        .range-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            background: #fafcf6;
+            padding: 8px 12px;
+            border-radius: 32px;
+        }
+        .range-group label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #7b6e42;
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            background: #e2e8da;
+            height: 4px;
+            border-radius: 4px;
+            width: 100%;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #d98c2b;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+        }
+        .range-values {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: #7c6a42;
+        }
+        @media (min-width: 680px) {
+            .map-container { height: 62vh; }
+            .timeline-panel { max-width: 760px; margin-left: auto; margin-right: auto; }
+            .title-section h1 { font-size: 1.6rem; }
+        }
+        .custom-popup .leaflet-popup-content-wrapper {
+            background: #ffffffdd;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-header">
+    <div class="title-section">
+        <h1><i class="fas fa-mountain-sun"></i> Grand Canyon Incidents</h1>
+        <p>over time · search & rescue · fatality events · 1986–2025</p>
+    </div>
+    <div class="stats-badge">
+        <i class="fas fa-chart-simple"></i> <span id="visibleCount">0</span> events visible
+    </div>
+</div>
+
+<div class="map-container">
+    <div id="map"></div>
+</div>
+
+<div class="timeline-panel">
+    <div class="slider-header">
+        <span><i class="far fa-calendar-alt"></i> INCIDENT TIMELINE</span>
+        <span class="year-value" id="currentYearLabel">1986 – 2025</span>
+    </div>
+    
+    <!-- double range slider (light, clear) -->
+    <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px;">
+        <div style="flex:1; min-width: 130px;">
+            <div class="range-group">
+                <label><i class="far fa-calendar-check"></i> From year</label>
+                <input type="range" id="yearMinSlider" min="1986" max="2025" value="1986" step="1">
+                <div class="range-values"><span></span><span id="minYearVal">1986</span></div>
+            </div>
+        </div>
+        <div style="flex:1; min-width: 130px;">
+            <div class="range-group">
+                <label><i class="far fa-calendar-alt"></i> To year</label>
+                <input type="range" id="yearMaxSlider" min="1986" max="2025" value="2025" step="1">
+                <div class="range-values"><span></span><span id="maxYearVal">2025</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="filter-buttons">
+        <button class="type-btn active" data-type="all"><i class="fas fa-globe-americas"></i> All</button>
+        <button class="type-btn" data-type="Fatality"><i class="fas fa-skull"></i> Fatality</button>
+        <button class="type-btn" data-type="Fall"><i class="fas fa-person-falling"></i> Fall</button>
+        <button class="type-btn" data-type="Aircraft"><i class="fas fa-plane-crash"></i> Aircraft</button>
+        <button class="type-btn" data-type="Rescue"><i class="fas fa-hand-holding-heart"></i> Rescue</button>
+        <button class="type-btn" data-type="Other"><i class="fas fa-leaf"></i> Other</button>
+    </div>
+    
+    <div class="legend-info">
+        <div><span class="legend-dot" style="background:#E07C2C;"></span> Fatality / Fall</div>
+        <div><span class="legend-dot" style="background:#C73E3A;"></span> Aircraft incident</div>
+        <div><span class="legend-dot" style="background:#2E8B6C;"></span> Rescue / SAR</div>
+        <div><span class="legend-dot" style="background:#F4C542;"></span> Other / wildfire</div>
+        <div class="incident-count"><i class="fas fa-database"></i> 36 documented events</div>
+    </div>
+</div>
+<footer>
+    Based on NPS morning reports, Grand Canyon SAR logs & public records. Locations are representative for visual analysis.<br>
+    <i class="fas fa-clock"></i> Use timeline + type filters | click markers for details
+</footer>
+
+<script>
+    // =============================================================
+    // INCIDENT DATASET (Grand Canyon 1986-2025)
+    // enriched types & geocoordinates (approximate within park)
+    // =============================================================
+    const incidents = [
+        { id:1, year:1986, lat:36.0544, lng:-111.8339, type:"Fatality", title:"Pickup over East Rim", desc:"Intentional double fatality (homicide-suicide).", iconType:"fatality" },
+        { id:2, year:1986, lat:36.0600, lng:-112.1400, type:"Fatality", title:"Homicide (Fred Harvey employee)", desc:"Shot after altercation.", iconType:"fatality" },
+        { id:3, year:1986, lat:36.2500, lng:-112.4000, type:"Fall", title:"Climbing fall", desc:"Fell 30ft in El Chasm Canyon, head trauma.", iconType:"fall" },
+        { id:4, year:1986, lat:36.8200, lng:-111.6300, type:"Aircraft", title:"Plane crash recovery", desc:"Aircraft found near Marble Canyon, fatality.", iconType:"aircraft" },
+        { id:5, year:1987, lat:36.0565, lng:-112.1380, type:"Fall", title:"Fall from Hopi Point", desc:"Body found 1000ft below overlook.", iconType:"fall" },
+        { id:6, year:1987, lat:36.0630, lng:-112.1450, type:"Fatality", title:"Auto fatality", desc:"Lost control, struck tree near Rowell Road.", iconType:"fatality" },
+        { id:7, year:1987, lat:36.5200, lng:-112.5700, type:"Fall", title:"Tuweep campground fall", desc:"Hiker fell 400ft below rim.", iconType:"fall" },
+        { id:8, year:1987, lat:36.0250, lng:-111.8000, type:"Other", title:"Vehicle fire", desc:"Camper gas explosion, 2nd degree burns.", iconType:"other" },
+        { id:9, year:1987, lat:36.0600, lng:-112.0000, type:"Other", title:"Environmental protest", desc:"Earth First demonstration (non-injury).", iconType:"other" },
+        { id:10, year:1988, lat:36.1400, lng:-111.8300, type:"Aircraft", title:"Cessna crash", desc:"Both occupants killed, struck trees.", iconType:"aircraft" },
+        { id:11, year:1988, lat:36.0700, lng:-111.8000, type:"Aircraft", title:"Forced landing", desc:"Emergency landing on East Rim Drive.", iconType:"aircraft" },
+        { id:12, year:1988, lat:35.9700, lng:-111.9500, type:"Fatality", title:"Jeep rollover fatality", desc:"Alcohol involved, employee fatality.", iconType:"fatality" },
+        { id:13, year:1989, lat:36.0570, lng:-112.1400, type:"Rescue", title:"Hypothermic hiker rescue", desc:"Saved on Bright Angel Trail.", iconType:"rescue" },
+        { id:14, year:1989, lat:36.3400, lng:-112.9000, type:"Rescue", title:"Month-long search", desc:"Hiker overdue, extensive SAR.", iconType:"rescue" },
+        { id:15, year:1992, lat:36.0550, lng:-112.1430, type:"Fatality", title:"Heatstroke fatality", desc:"Hiking Bright Angel, hyperthermia.", iconType:"fatality" },
+        { id:16, year:1995, lat:36.1000, lng:-112.1000, type:"Fall", title:"Tourist fall (Mather Point)", desc:"Slipped from edge.", iconType:"fall" },
+        { id:17, year:1999, lat:36.2300, lng:-112.0500, type:"Aircraft", title:"Helicopter crash", desc:"Sightseeing crash near North Rim, injuries.", iconType:"aircraft" },
+        { id:18, year:2001, lat:36.0560, lng:-112.1420, type:"Rescue", title:"Technical rope rescue", desc:"Injured climber saved.", iconType:"rescue" },
+        { id:19, year:2005, lat:36.0800, lng:-112.1250, type:"Fatality", title:"Suicide by jumping", desc:"Jumped from Desert View overlook.", iconType:"fatality" },
+        { id:20, year:2007, lat:36.0460, lng:-112.2580, type:"Fatality", title:"Dehydration collapse", desc:"Hiker died on Tonto Trail.", iconType:"fatality" },
+        { id:21, year:2010, lat:36.0590, lng:-112.1430, type:"Fall", title:"Fatal fall (photographer)", desc:"Fell from Mather Point area.", iconType:"fall" },
+        { id:22, year:2013, lat:36.1250, lng:-112.2100, type:"Rescue", title:"Flash flood rescue", desc:"Group airlifted from narrow canyon.", iconType:"rescue" },
+        { id:23, year:2016, lat:36.1900, lng:-112.0500, type:"Aircraft", title:"Tour plane crash", desc:"3 fatalities near Supai.", iconType:"aircraft" },
+        { id:24, year:2019, lat:36.0540, lng:-112.1390, type:"Fall", title:"Multiple fall cluster", desc:"Series of fatal rim falls.", iconType:"fall" },
+        { id:25, year:2020, lat:36.0750, lng:-112.0900, type:"Fatality", title:"Backcountry heart attack", desc:"Experienced hiker cardiac arrest.", iconType:"fatality" },
+        { id:26, year:2021, lat:36.2680, lng:-112.4100, type:"Rescue", title:"Overnight rescue success", desc:"Missing hiker found alive.", iconType:"rescue" },
+        { id:27, year:2022, lat:36.0575, lng:-112.1390, type:"Fall", title:"Bright Angel Point fall", desc:"Fatal fall near trailhead.", iconType:"fall" },
+        { id:28, year:2023, lat:36.0480, lng:-112.2550, type:"Other", title:"Dragon Bravo fire", desc:"Prescribed burn escape / wildfire response.", iconType:"other" },
+        { id:29, year:2024, lat:36.2350, lng:-112.0600, type:"Rescue", title:"Rope rescue (climber)", desc:"Fell 40ft, helicopter extraction.", iconType:"rescue" },
+        { id:30, year:2025, lat:36.1400, lng:-112.1900, type:"Other", title:"Post-fire debris flow", desc:"Trail closures after megafire.", iconType:"other" },
+        { id:31, year:1998, lat:36.0600, lng:-112.1300, type:"Fatality", title:"Drowning in Colorado River", desc:"Swimmer drowned near Pipe Creek.", iconType:"fatality" },
+        { id:32, year:2003, lat:36.1240, lng:-112.0030, type:"Aircraft", title:"Mid-air collision", desc:"Two sightseeing aircraft collision near Grand Canyon West.", iconType:"aircraft" },
+        { id:33, year:2011, lat:36.0700, lng:-112.1000, type:"Rescue", title:"Heat wave rescue", desc:"Multiple hikers rescued.", iconType:"rescue" },
+        { id:34, year:2015, lat:36.0565, lng:-112.1390, type:"Fall", title:"Ooh Aah Point fatal fall", desc:"Unintentional fall.", iconType:"fall" },
+        { id:35, year:2018, lat:36.2120, lng:-112.0620, type:"Other", title:"Illegal drone crash", desc:"Drone collision with cliff, no injuries.", iconType:"other" },
+        { id:36, year:2022, lat:36.1250, lng:-112.3000, type:"Fatality", title:"Hyponatremia fatality", desc:"Backpacker electrolyte imbalance.", iconType:"fatality" }
+    ];
+
+    // --- LIGHT, READABLE BASEMAP (CartoDB Voyager) ---
+    const map = L.map('map').setView([36.065, -112.14], 10);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CartoDB',
+        subdomains: 'abcd',
+        maxZoom: 16,
+        minZoom: 8
+    }).addTo(map);
+    
+    // optional subtle terrain overlay: just to keep bright look
+    L.tileLayer('https://stamen-tiles.a.ssl.fastly.net/terrain-background/{z}/{x}/{y}.png', {
+        attribution: 'Map tiles by Stamen Design',
+        opacity: 0.2,
+        zIndex: 0
+    }).addTo(map);
+
+    // Marker storage
+    let markerLayer = L.layerGroup().addTo(map);
+    
+    // helper: icon based on incident type (bright and modern)
+    function getMarkerIcon(incident) {
+        let bgColor = "#E07C2C";   // fall/fatality orange
+        let iconClass = "fa-skull";
+        if (incident.type === "Aircraft") { bgColor = "#C73E3A"; iconClass = "fa-plane-crash"; }
+        else if (incident.type === "Rescue") { bgColor = "#2E8B6C"; iconClass = "fa-hand-holding-heart"; }
+        else if (incident.type === "Other") { bgColor = "#F4C542"; iconClass = "fa-tree"; }
+        else if (incident.type === "Fall") { bgColor = "#E07C2C"; iconClass = "fa-person-falling"; }
+        else if (incident.type === "Fatality") { bgColor = "#E07C2C"; iconClass = "fa-skull"; }
+        
+        const iconHtml = `<div style="background-color:${bgColor}; width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.2);"><i class="fas ${iconClass}" style="font-size:14px; color:#fff; text-shadow: 0 0 1px black;"></i></div>`;
+        return L.divIcon({
+            html: iconHtml,
+            iconSize: [32, 32],
+            className: "custom-marker-light",
+            popupAnchor: [0, -12]
+        });
+    }
+
+    let currentYearMin = 1986;
+    let currentYearMax = 2025;
+    let currentType = "all";
+    
+    // refresh markers
+    function updateMarkers() {
+        markerLayer.clearLayers();
+        const filtered = incidents.filter(inc => {
+            const yearOk = inc.year >= currentYearMin && inc.year <= currentYearMax;
+            const typeOk = (currentType === "all") || inc.type === currentType;
+            return yearOk && typeOk;
+        });
+        document.getElementById("visibleCount").innerHTML = filtered.length;
+        
+        filtered.forEach(inc => {
+            const markerIcon = getMarkerIcon(inc);
+            const marker = L.marker([inc.lat, inc.lng], { icon: markerIcon }).addTo(markerLayer);
+            // popup content
+            const popupContent = `
+                <div style="font-family: 'Segoe UI', system-ui; min-width: 200px; color: #2e3f2a;">
+                    <strong style="font-size: 1rem; color:#bc6c25;">${inc.title}</strong><br>
+                    <span style="background:#f0ede8; padding:2px 8px; border-radius:30px; font-size:0.7rem;">📅 ${inc.year} · ${inc.type}</span>
+                    <p style="margin:8px 0 4px; font-size:0.8rem;">${inc.desc}</p>
+                    <small><i class="fas fa-location-dot"></i> Grand Canyon region</small>
+                </div>
+            `;
+            marker.bindPopup(popupContent);
+        });
+        
+        // optional: if no markers, show subtle info (do nothing)
+        if(filtered.length === 0){
+            // optional silent
+        }
+    }
+    
+    // initialize range sliders
+    const minSlider = document.getElementById("yearMinSlider");
+    const maxSlider = document.getElementById("yearMaxSlider");
+    const minSpan = document.getElementById("minYearVal");
+    const maxSpan = document.getElementById("maxYearVal");
+    const yearLabelSpan = document.getElementById("currentYearLabel");
+    
+    function syncYearRange() {
+        let minVal = parseInt(minSlider.value);
+        let maxVal = parseInt(maxSlider.value);
+        if (minVal > maxVal) {
+            minSlider.value = maxVal;
+            minVal = maxVal;
+        }
+        if (maxVal < minVal) {
+            maxSlider.value = minVal;
+            maxVal = minVal;
+        }
+        currentYearMin = minVal;
+        currentYearMax = maxVal;
+        minSpan.innerText = currentYearMin;
+        maxSpan.innerText = currentYearMax;
+        yearLabelSpan.innerText = `${currentYearMin} – ${currentYearMax}`;
+        updateMarkers();
+    }
+    
+    minSlider.addEventListener("input", () => {
+        if (parseInt(minSlider.value) > parseInt(maxSlider.value)) {
+            minSlider.value = maxSlider.value;
+        }
+        syncYearRange();
+    });
+    maxSlider.addEventListener("input", () => {
+        if (parseInt(maxSlider.value) < parseInt(minSlider.value)) {
+            maxSlider.value = minSlider.value;
+        }
+        syncYearRange();
+    });
+    
+    // type filter buttons
+    const typeBtns = document.querySelectorAll(".type-btn");
+    typeBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+            typeBtns.forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            currentType = btn.getAttribute("data-type");
+            updateMarkers();
+        });
+    });
+    
+    // set initial markers
+    updateMarkers();
+    
+    // scale + small control to match light theme
+    L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
+    
+    // add a title overlay but clean (optional)
+    const infoControl = L.control({ position: 'bottomright' });
+    infoControl.onAdd = function() {
+        const div = L.DomUtil.create('div', 'info-legend-light');
+        div.innerHTML = '<i class="fas fa-info-circle"></i> Timeline + filter';
+        div.style.background = '#ffffffcc';
+        div.style.padding = '4px 10px';
+        div.style.borderRadius = '30px';
+        div.style.fontSize = '11px';
+        div.style.fontWeight = 'bold';
+        div.style.backdropFilter = 'blur(4px)';
+        return div;
+    };
+    infoControl.addTo(map);
+    
+    // ensure map repaint after load
+    setTimeout(() => { map.invalidateSize(); }, 200);
+</script>
+</body>
+</html>
